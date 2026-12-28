@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f7f1">
+  <title>日格 DayGrid · 年历与日程</title>
+  <link rel="icon" href="./assets/sprout.svg" type="image/svg+xml">
+  <link rel="preload" href="./assets/nunito-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./style.css">
+  <script defer src="./landscape.js"></script>
+  <script defer src="./icons.js"></script>
+  <script defer src="./assets/calendar-data.js"></script>
+  <script defer src="./almanac.js"></script>
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <h1><img src="./assets/sprout.svg" width="36" height="36" alt="">日格 <span>DayGrid</span></h1>
+      <div class="toolbar">
+        <span class="saved" id="save-status" role="status"><i data-icon="checkCircle"></i><span>已保存到本地</span></span>
+        <span class="v-line"></span>
+        <button id="instructions" class="plain-action" aria-label="使用说明"><i data-icon="help"></i><span>使用说明</span></button>
+        <button class="icon-btn" id="settings" aria-label="设置与备份" title="设置与备份"><i data-icon="settings"></i></button>
+      </div>
+    </header>
+
+    <nav class="mobile-switch" aria-label="切换视图">
+      <button aria-pressed="false" id="show-year" data-view="year"><i data-icon="zoomOut"></i>全年</button>
+      <button aria-pressed="true" id="show-month" data-view="month"><i data-icon="zoomIn"></i>单月</button>
+      <button aria-pressed="false" id="show-day"><i data-icon="clock"></i>每日安排</button>
+    </nav>
+    <main>
+      <section id="year-card" class="panel" aria-label="日历">
+        <div class="hero">
+          <canvas id="landscape" width="448" height="88" aria-hidden="true"></canvas>
+          <div class="year-summary">
+            <h2><button id="year-button" aria-label="切换年份" aria-haspopup="dialog"><span id="year">2027</span><i data-icon="down"></i></button></h2>
+            <div class="progress"><span id="day-count">已过 0 / 365 天</span>
+              <div class="track"><div id="elapsed"></div></div>
+              <span id="percent">0%</span>
+            </div>
+          </div>
+          <div class="view-switch" role="group" aria-label="日历缩放">
+            <button data-view="year" aria-pressed="false" title="缩小到全年"><i data-icon="zoomOut"></i>全年</button>
+            <button data-view="month" aria-pressed="true" title="放大到选中月份"><i data-icon="zoomIn"></i>单月</button>
+          </div>
+        </div>
+        <div id="month-bar">
+          <div class="month-nav">
+            <button class="icon-btn" id="prev-month" aria-label="上个月" title="上个月"><i data-icon="left"></i></button>
+            <button id="month-button" aria-haspopup="dialog" aria-label="选择月份">
+              <span id="month-label" aria-live="polite"></span><i data-icon="down"></i>
+            </button>
+            <button class="icon-btn" id="next-month" aria-label="下个月" title="下个月"><i data-icon="right"></i></button>
+          </div>
+          <button id="holidays" class="plain-action small" aria-haspopup="dialog"><i data-icon="calendar"></i>放假安排<i data-icon="right"></i></button>
+        </div>
+        <div id="calendar"></div>
+        <div class="legend">
+          <span><b class="past-key"></b>已过</span>
+          <span><b class="future-key"></b>未过</span>
+          <span><b class="today-key"></b>今天</span>
+          <span><b class="selected-key"></b>选中</span>
+          <span class="holiday-key"><b class="rest-key"></b>放假</span>
+          <span class="holiday-key"><b class="work-key"></b>补班</span>
+          <span><b class="record-key"></b>有记录</span>
+        </div>
+      </section>
+
+      <section id="day-card" class="panel" aria-label="每日安排">
+        <div class="date-heading">
+          <div class="date-copy">
+            <h2><span id="date-display"></span><span id="weekday"></span></h2>
+            <div id="lunar-detail"></div>
+          </div>
+          <div class="date-controls">
+            <button class="icon-btn" id="previous" aria-label="前一天" title="前一天"><i data-icon="left"></i></button>
+            <button id="today">今天</button>
+            <button class="icon-btn" id="next" aria-label="后一天" title="后一天"><i data-icon="right"></i></button>
+          </div>
+        </div>
+
+        <section class="task-section" aria-labelledby="tasks-label">
+          <div class="labelbar">
+            <h3 id="tasks-label"><i data-icon="shapes"></i>事务</h3>
+            <button class="plain-action small" id="manage"><i data-icon="edit"></i>编辑</button>
+          </div>
+          <div id="tasks" class="task-grid"></div>
+        </section>
+
+        <section class="schedule" aria-labelledby="schedule-label">
+          <div class="labelbar">
+            <h3 id="schedule-label"><i data-icon="clock"></i>时间安排</h3>
+            <span id="hours"></span>
+            <div class="edit-tools">
+              <button class="icon-btn" id="undo" aria-label="撤销" title="撤销上一步" disabled><i data-icon="undo"></i></button>
+              <button class="icon-btn" id="eraser" aria-label="橡皮擦" title="橡皮擦" aria-pressed="false"><i data-icon="eraser"></i></button>
+            </div>
+          </div>
+          <div id="slots" role="group" aria-label="24 小时，每格 30 分钟"></div>
+          <p id="hint"><i data-icon="pointer"></i><span></span></p>
+        </section>
+
+        <section class="journal">
+          <div class="labelbar">
+            <h3><label for="note"><i data-icon="notebook"></i>每日日志</label></h3>
+            <span id="word-count"></span>
+          </div>
+          <div class="paper">
+            <textarea id="note" placeholder="写下今天的想法…" spellcheck="false"></textarea>
+            <canvas id="still-life" width="54" height="36" aria-hidden="true"></canvas>
+          </div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="modal" aria-labelledby="modal-title">
+    <div class="modal-header">
+      <h2 id="modal-title"></h2>
+      <button class="icon-btn" id="close" aria-label="关闭"><i data-icon="close"></i></button>
+    </div>
+    <div id="modal-body"></div>
+  </dialog>
+  <div id="drag-label" hidden></div>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
