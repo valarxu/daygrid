@@ -929,3 +929,10 @@ window.addEventListener('storage',e=>{
     renderDay()
   } catch { /* Ignore unrecognized data from another tab. */ }
 })
+
+// Keep direct file previews and local development independent of the production cache.
+if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(error => {
+    console.warn('离线缓存不可用', error)
+  })
+}

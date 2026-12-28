@@ -1,0 +1,16 @@
+*
+!Dockerfile
+!deploy/
+deploy/*
+!deploy/container.conf
+!index.html
+!manifest.webmanifest
+!apple-touch-icon.png
+!app.js
+!almanac.js
+!landscape.js
+!icons.js
+!style.css
+!sw.js
+!assets/
+!assets/**

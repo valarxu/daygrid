@@ -727,3 +727,15 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
   .month-grid .day { font-size: 16px; }
   .holiday-row { padding-inline: 0; }
 }
+
+/* Home Screen layouts can extend under the camera cutout and gesture area. */
+@media (display-mode: standalone) {
+  body {
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  @media (max-width: 620px) {
+    #day-card, .monthly {
+      min-height: calc(100svh - 118px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    }
+  }
+}
