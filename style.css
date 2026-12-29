@@ -739,3 +739,48 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
     }
   }
 }
+
+/* Sign-in and sync */
+#auth-gate {
+  display: grid;
+  place-items: center;
+  min-height: calc(100svh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 24px 16px;
+  background: radial-gradient(ellipse at center, #e5efdf, #f5f7f1 72%);
+}
+.auth-card {
+  width: min(100%, 416px);
+  overflow: hidden;
+  background: #fff;
+  border-radius: 22px;
+  border: 1px solid #e2e9df;
+  box-shadow: 0 14px 50px #2443200c, 0 4px 10px #24432006;
+}
+#login-art { display: block; width: 100%; height: 115px; object-fit: cover; object-position: 75%; }
+#login { padding: 26px clamp(22px, 6vw, 36px) 25px; }
+#login h1 { font-size: 24px; gap: 8px; }
+#login h1 span { font-size: 22px; }
+#login label, .change-password label { display: block; margin: 18px 0 7px; font-weight: 650; }
+#login input, .change-password input { font-size: 16px; height: 45px; font-weight: 500; }
+.secret-field { position: relative; }
+#password { padding-right: 60px; }
+#reveal { position: absolute; inset: 0 0 0 auto; padding: 0 14px; color: var(--green); font-size: 13px; }
+#login .btn { margin-top: 24px; height: 46px; font-size: 16px; }
+#login-hint { font-size: 12px; color: #69796c; text-align: center; margin-top: 16px; }
+#save-status svg { font-size: 16px; }
+#save-status.pending { color: #895912; }
+#save-status.conflict { color: #975311; background: #fff1d6; padding: 5px 9px; border-radius: 9px; }
+.sync-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 15px; }
+.sync-actions button { flex: 1; white-space: nowrap; padding-inline: 9px; }
+.version-value { background: #f5f7f1; padding: 12px; margin-top: 6px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 22svh; overflow: auto; border-radius: 9px; }
+@media (max-width: 620px) {
+  #save-status { display: flex; font-size: 12px; gap: 4px; }
+  .toolbar { gap: 10px; }
+  #login-art { height: 95px; }
+  #login .description { font-size: 13px; }
+}
+@media (max-width: 380px) {
+  #save-status svg { display: none; }
+  #planner h1 span { display: none; }
+  .toolbar { gap: 8px; }
+}

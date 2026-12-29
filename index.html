@@ -19,14 +19,35 @@
   <script defer src="./icons.js"></script>
   <script defer src="./assets/calendar-data.js"></script>
   <script defer src="./almanac.js"></script>
+  <script defer src="./merge.js"></script>
   <script defer src="./app.js"></script>
+  <script defer src="./sync.js"></script>
 </head>
 <body>
-  <div class="page">
+  <section id="auth-gate" aria-label="登录日格">
+    <div class="auth-card">
+      <canvas id="login-art" width="448" height="88" aria-hidden="true"></canvas>
+      <form id="login" method="post">
+        <h1><img src="./assets/sprout.svg" width="36" height="36" alt="">日格 <span>DayGrid</span></h1>
+        <p class="description">登录后，日程和日志会在设备间自动同步。</p>
+        <label for="username">用户名</label>
+        <input id="username" name="username" class="field" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64">
+        <label for="password">密码</label>
+        <div class="secret-field">
+          <input id="password" name="password" class="field" type="password" autocomplete="current-password" required maxlength="512">
+          <button type="button" id="reveal" aria-controls="password">显示</button>
+        </div>
+        <p role="alert" id="login-error" class="description error"></p>
+        <button type="submit" class="btn primary wide" id="sign-in" disabled>登录</button>
+        <p id="login-hint">首次登录需联网，之后可以离线使用</p>
+      </form>
+    </div>
+  </section>
+  <div class="page" id="planner" hidden>
     <header class="topbar">
       <h1><img src="./assets/sprout.svg" width="36" height="36" alt="">日格 <span>DayGrid</span></h1>
       <div class="toolbar">
-        <span class="saved" id="save-status" role="status"><i data-icon="checkCircle"></i><span>已保存到本地</span></span>
+        <button type="button" class="saved" id="save-status" aria-live="polite"><i data-icon="checkCircle"></i><span>已保存到本地</span></button>
         <span class="v-line"></span>
         <button id="instructions" class="plain-action" aria-label="使用说明"><i data-icon="help"></i><span>使用说明</span></button>
         <button class="icon-btn" id="settings" aria-label="设置与备份" title="设置与备份"><i data-icon="settings"></i></button>

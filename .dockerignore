@@ -7,6 +7,8 @@ deploy/*
 !manifest.webmanifest
 !apple-touch-icon.png
 !app.js
+!merge.js
+!sync.js
 !almanac.js
 !landscape.js
 !icons.js

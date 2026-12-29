@@ -8,3 +8,7 @@ node_modules/
 *.log
 *.tar*
 DayGrid-*.json
+*.sqlite*
+*.db*
+*.verifier
+*.secret

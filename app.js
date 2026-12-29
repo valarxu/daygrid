@@ -23,6 +23,8 @@ const defaultTasks = [
   ['做饭','pot'], ['看剧','tv'], ['休闲','coffee'], ['工作','work']
 ].map(([name, glyph], color) => ({id:'t' + color, name, glyph, color}))
 
+const localOnly = location.protocol === 'file:' ||
+  (['localhost','127.0.0.1'].includes(location.hostname) && location.port === '4173')
 const DB_KEY = 'daygrid.v1'
 const VIEW_KEY = 'daygrid.view'
 const LIMITS = [1900, 2199]
@@ -38,22 +40,23 @@ const inRange = year => year >= LIMITS[0] && year <= LIMITS[1]
 const validKey = key => /^\d{4}-\d{2}-\d{2}$/.test(key) && inRange(fromKey(key).getFullYear()) && dateKey(fromKey(key)) === key
 
 function validate(payload) {
-  if (payload.version !== 1 || ![0,1].includes(payload.weekStart) || !Array.isArray(payload.tasks) ||
-      !payload.tasks.length || !payload.days || typeof payload.days !== 'object' || Array.isArray(payload.days)) return false
+  if (!payload || payload.version !== 1 || ![0,1].includes(payload.weekStart) || !Array.isArray(payload.tasks) ||
+      !payload.tasks.length || payload.tasks.length>500 || !payload.days || typeof payload.days !== 'object' || Array.isArray(payload.days)) return false
   const ids = new Set()
   for (const task of payload.tasks) {
-    if (typeof task.id !== 'string' || !/^t\d+$/.test(task.id) || ids.has(task.id) ||
+    if (!task || typeof task.id !== 'string' || !/^t\d{1,30}$/.test(task.id) || ids.has(task.id) ||
         typeof task.name !== 'string' || !task.name.trim() || [...task.name].length > 4 ||
         !Number.isInteger(task.color) || !palettes[task.color] ||
         ![...defaultTasks.map(t => t.glyph), 'star'].includes(task.glyph)) return false
     ids.add(task.id)
   }
-  return Object.entries(payload.days).every(([key, day]) => validKey(key) &&
+  return Object.entries(payload.days).every(([key, day]) => day && validKey(key) &&
     typeof day.note === 'string' && Array.isArray(day.slots) && day.slots.length === 48 &&
     day.slots.every(id => id === null || ids.has(id)))
 }
 
-let data = { version: 1, weekStart: 1, tasks: defaultTasks, days: {} }
+const pristine = () => ({ version: 1, weekStart: 1, tasks: defaultTasks.map(t=>({...t})), days: {} })
+let data = pristine()
 let today = dateKey(new Date())
 let selected = today.startsWith('2027-') ? today : '2027-01-01'
 let viewMode = 'month'
@@ -95,6 +98,8 @@ function readData() {
     showSaveState(false)
     notify('无法读取本地数据，暂时只在当前页面保留修改')
   }
+}
+function readView() {
   try {
     const view = JSON.parse(localStorage.getItem(VIEW_KEY))
     if (view?.mode==='year') viewMode = 'year'
@@ -102,6 +107,7 @@ function readData() {
   } catch { /* A missing view preference never prevents opening the planner. */ }
 }
 function save() {
+  if (!localOnly) return saveCloudEdit()
   try {
     if (locked) throw Error()
     localStorage.setItem(DB_KEY, JSON.stringify(data))
@@ -310,6 +316,7 @@ function zoomToMonth(month) {
   switchView('month')
 }
 function refreshToday() {
+  if ($('planner').hidden) return
   const now = dateKey(new Date())
   if (now === today) return
   const follow = today === selected && document.activeElement !== $('note') && !drag && !$('modal').open
@@ -478,8 +485,10 @@ function renderDay() {
   detail.setAttribute('aria-label',info.details)
   $('previous').disabled = selected === LIMITS[0]+'-01-01'
   $('next').disabled = selected === LIMITS[1]+'-12-31'
-  $('note').value = day.note
-  $('note').scrollTop = 0
+  if ($('note').value !== day.note) {
+    $('note').value = day.note
+    $('note').scrollTop = 0
+  }
   $('word-count').textContent = [...day.note].length + ' 字'
   renderSlots()
 }
@@ -639,7 +648,7 @@ document.addEventListener('pointerdown',e => {
   if (tool && !e.target.closest('#tasks,#slots,.edit-tools')) chooseTool(null)
 })
 document.addEventListener('keydown',e => {
-  if ($('modal').open || e.target === $('note')) return
+  if ($('planner').hidden || $('modal').open || e.target === $('note')) return
   if (e.key === 'Escape') {
     cancelDrag()
     chooseTool(null)
@@ -771,7 +780,7 @@ $('instructions').onclick = () => {
     ['calendar','查看日期','点击日期查看农历和当天安排。绿色表示已过，小圆点表示有记录。2026、2027 年按中国大陆放假安排标注“休”和“班”。'],
     ['shapes','安排半小时','拖动事务到时间格，或先点选事务再点击、划过时间格。也可以直接点击时间格选择事务。'],
     ['clock','延长或修改','长按已安排的格子，再向前或向后拖动。松手会覆盖预览范围内的安排，拖出网格则取消。用橡皮擦清除，或用撤销按钮恢复上一步。'],
-    ['notebook','保存日志','安排和日志保存在当前浏览器中。清理浏览器数据或更换设备前，请先在设置中导出备份。']
+    ['notebook','保存日志',localOnly ? '本地预览仅保存在当前浏览器中，请在设置中导出备份。' : '离线时会先保存在本机，联网并打开日格后自动同步。请在清除浏览器数据前确认已同步。点击顶部同步状态可手动同步或处理冲突。']
   ]
   for (const [glyph,title,content] of steps) {
     const row = create('div','instruction')
@@ -859,6 +868,7 @@ async function readBackup(file) {
   try {
     const payload = JSON.parse(await file.text())
     if (!validate(payload)) throw Error()
+    if (!localOnly) return importBackup(payload)
     openDialog('恢复备份')
     body.append(create('p','description','备份包含 ' + Object.keys(payload.days).length + ' 天的记录和 ' + payload.tasks.length + ' 个事务。恢复将替换当前的全部记录，请先导出需要保留的数据。'))
     const actions = create('div','modal-row actions')
@@ -905,33 +915,44 @@ $('settings').onclick = () => {
   file.onchange = () => { if (file.files[0]) readBackup(file.files[0]); file.value = '' }
   const error = create('p','description error')
   error.id = 'backup-error'
+  if (!localOnly) return cloudSettings(row,file,error)
   body.append(row,create('hr'),create('strong','','本地数据'),
     create('p','description','全部日程和日志仅保存在当前浏览器。导出 JSON 备份后，可以在其他浏览器中恢复。'),
     button('导出全部备份','btn primary wide',exportData),file,button('从备份恢复','btn wide',()=>file.click()),error)
 }
 
-readData()
-renderCalendar()
-renderTasks()
-renderDay()
+function drawPlanner() {
+  const previous = tool
+  historyByDate.clear()
+  renderCalendar()
+  renderTasks()
+  if (previous===REMOVE || taskById(previous)) chooseTool(previous)
+  renderDay()
+}
 
-window.addEventListener('storage',e=>{
-  if (e.key!==DB_KEY || !e.newValue || !saved) return
-  try {
-    const updated = JSON.parse(e.newValue)
-    if (!validate(updated)) return
-    cancelDrag()
-    data = updated
-    historyByDate.clear()
-    if (modal.open) modal.close()
-    renderTasks()
-    renderCalendar()
-    renderDay()
-  } catch { /* Ignore unrecognized data from another tab. */ }
-})
+function openPlanner() {
+  $('auth-gate').hidden = true
+  $('planner').hidden = false
+  readView()
+  drawPlanner()
+}
 
-// Keep direct file previews and local development independent of the production cache.
-if (location.protocol === 'https:' && 'serviceWorker' in navigator) {
+if (localOnly) {
+  readData()
+  openPlanner()
+  $('save-status').onclick = ()=>$('settings').click()
+  window.addEventListener('storage',e=>{
+    if (e.key!==DB_KEY || !e.newValue || !saved) return
+    try {
+      const updated = JSON.parse(e.newValue)
+      if (!validate(updated)) return
+      cancelDrag()
+      data = updated
+      if (modal.open) modal.close()
+      drawPlanner()
+    } catch { /* Ignore unrecognized data from another tab. */ }
+  })
+} else if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(error => {
     console.warn('离线缓存不可用', error)
   })

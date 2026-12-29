@@ -1,7 +1,7 @@
-// Cache only the static app. Journal entries and schedules stay in localStorage.
-const CACHE = 'daygrid-static-v1'
+// Cache only the static app. Authenticated responses must never enter Cache Storage.
+const CACHE = 'daygrid-static-v2'
 const files = [
-  './', './index.html', './style.css', './landscape.js', './icons.js', './app.js',
+  './', './index.html', './style.css', './landscape.js', './icons.js', './app.js', './merge.js', './sync.js',
   './almanac.js', './assets/calendar-data.js', './assets/nunito-sans.woff2',
   './assets/sprout.svg', './assets/daygrid.svg', './apple-touch-icon.png',
   './manifest.webmanifest', './assets/icon-192.png', './assets/icon-512.png'
@@ -9,7 +9,7 @@ const files = [
 const urls = new Set(files.map(file => new URL(file, self.registration.scope).href))
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(files)))
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(files)).then(()=>self.skipWaiting()))
 })
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
