@@ -11,6 +11,8 @@ deploy/*
 !sync.js
 !almanac.js
 !landscape.js
+!pixel-scenes.js
+!scenes.js
 !icons.js
 !style.css
 !sw.js

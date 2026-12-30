@@ -16,13 +16,9 @@ function button(label, className, action) {
 
 const palettes = [
   ['#fce5da','#b65328'], ['#e0eefa','#346eaa'], ['#fff1c9','#98680d'], ['#ece6fc','#7753ac'],
-  ['#ffead1','#ae611e'], ['#fbe2eb','#b14f74'], ['#daf2ed','#267a6d'], ['#e1efda','#447640']
+  ['#ffead1','#ae611e'], ['#fbe2eb','#b14f74'], ['#daf2ed','#267a6d'], ['#e1efda','#447640'],
+  ['#e5e9ff','#4e5d9d'], ['#d9f2f9','#246f89']
 ]
-const defaultTasks = [
-  ['健身','dumbbell'], ['英语','language'], ['读书','book'], ['游戏','game'],
-  ['做饭','pot'], ['看剧','tv'], ['休闲','coffee'], ['工作','work']
-].map(([name, glyph], color) => ({id:'t' + color, name, glyph, color}))
-
 const localOnly = location.protocol === 'file:' ||
   (['localhost','127.0.0.1'].includes(location.hostname) && location.port === '4173')
 const DB_KEY = 'daygrid.v1'
@@ -40,7 +36,7 @@ const inRange = year => year >= LIMITS[0] && year <= LIMITS[1]
 const validKey = key => /^\d{4}-\d{2}-\d{2}$/.test(key) && inRange(fromKey(key).getFullYear()) && dateKey(fromKey(key)) === key
 
 function validate(payload) {
-  if (!payload || payload.version !== 1 || ![0,1].includes(payload.weekStart) || !Array.isArray(payload.tasks) ||
+  if (!payload || ![1,2].includes(payload.version) || ![0,1].includes(payload.weekStart) || !Array.isArray(payload.tasks) ||
       !payload.tasks.length || payload.tasks.length>500 || !payload.days || typeof payload.days !== 'object' || Array.isArray(payload.days)) return false
   const ids = new Set()
   for (const task of payload.tasks) {
@@ -55,7 +51,7 @@ function validate(payload) {
     day.slots.every(id => id === null || ids.has(id)))
 }
 
-const pristine = () => ({ version: 1, weekStart: 1, tasks: defaultTasks.map(t=>({...t})), days: {} })
+const pristine = () => ({ version: 2, weekStart: 1, tasks: defaultTasks.map(t=>({...t})), days: {} })
 let data = pristine()
 let today = dateKey(new Date())
 let selected = today.startsWith('2027-') ? today : '2027-01-01'
@@ -91,7 +87,7 @@ function readData() {
     if (raw) {
       const content = JSON.parse(raw)
       if (!validate(content)) throw Error()
-      data = content
+      data = upgradePlanner(content)
     }
   } catch {
     locked = true
@@ -264,6 +260,7 @@ function updateSwitch() {
 function showPanel(day) {
   document.body.classList.toggle('view-day',day && mobile.matches)
   updateSwitch()
+  window.dayScenes?.layout()
   if (mobile.matches) window.scrollTo(0, 0)
 }
 function saveView() {
@@ -292,6 +289,7 @@ function selectDate(key, openDay = true) {
   cancelDrag()
   const last = $(selected)
   selected = key
+  window.dayScenes?.reset()
   if ($(key)) {
     if (last) activate(last,false)
     activate($(key),true)
@@ -469,6 +467,7 @@ function renderSlots() {
   slots.forEach((id,i) => updateSlot(i,id))
   $('hours').textContent = '已安排 ' + slots.filter(Boolean).length/2 + ' 小时'
   $('undo').disabled = !historyByDate.get(selected)?.length
+  window.dayScenes?.refresh()
 }
 function renderDay() {
   const day = dayData()
@@ -510,12 +509,14 @@ function applyRange(a, b, id) {
     writeDay({...day,slots})
   }
   renderSlots()
+  window.dayScenes?.preview(fill,b)
 }
 $('undo').onclick = () => {
   const last = historyByDate.get(selected)?.pop()
   if (last) {
     writeDay({...dayData(), slots:last})
     renderSlots()
+    window.dayScenes?.reset()
   }
 }
 $('eraser').onclick = () => chooseTool(tool === REMOVE ? null : REMOVE)
@@ -636,8 +637,10 @@ for (const group of [$('tasks'),$('slots')]) {
     const el = e.target.closest('button')
     if (!el || (e.detail !== 0 && el !== tapped)) return
     tapped = null
-    if (el.classList.contains('task')) chooseTool(tool === el.dataset.id ? null : el.dataset.id)
-    else tapSlot(Number(el.dataset.slot))
+    if (el.classList.contains('task')) {
+      chooseTool(tool === el.dataset.id ? null : el.dataset.id)
+      window.dayScenes?.preview(tool)
+    } else tapSlot(Number(el.dataset.slot))
   })
 }
 document.addEventListener('pointermove',pointerMove)
@@ -676,6 +679,7 @@ document.addEventListener('keydown',e => {
 const modal = $('modal')
 const body = $('modal-body')
 function openDialog(title) {
+  modal.classList.remove('theatre')
   $('modal-title').textContent = title
   body.replaceChildren()
   if (!modal.open) modal.showModal()
@@ -699,6 +703,7 @@ function openSlotPicker(index) {
     }
     picker.append(el)
   }
+  if (current) window.dayScenes?.slot(current,index)
   body.append(picker)
   if (current) body.append(button('清除这个时间格','btn danger',() => {
     applyRange(index,index,REMOVE)
@@ -780,6 +785,7 @@ $('instructions').onclick = () => {
     ['calendar','查看日期','点击日期查看农历和当天安排。绿色表示已过，小圆点表示有记录。2026、2027 年按中国大陆放假安排标注“休”和“班”。'],
     ['shapes','安排半小时','拖动事务到时间格，或先点选事务再点击、划过时间格。也可以直接点击时间格选择事务。'],
     ['clock','延长或修改','长按已安排的格子，再向前或向后拖动。松手会覆盖预览范围内的安排，拖出网格则取消。用橡皮擦清除，或用撤销按钮恢复上一步。'],
+    ['film','场景动画','顶部按今天的实际时间播放当前事务。点事务或安排时间格可短暂预览，点画面上的胶片按钮可放大、轮播或暂停。编辑事务可以指定动画。'],
     ['notebook','保存日志',localOnly ? '本地预览仅保存在当前浏览器中，请在设置中导出备份。' : '离线时会先保存在本机，联网并打开日格后自动同步。请在清除浏览器数据前确认已同步。点击顶部同步状态可手动同步或处理冲突。']
   ]
   for (const [glyph,title,content] of steps) {
@@ -812,9 +818,15 @@ function editTask(task) {
   name.placeholder = '事务名称，最多 4 个字'
   name.setAttribute('aria-label','事务名称')
   name.value = task?.name || ''
-  let color = task?.color ?? data.tasks.length%8
+  let color = task?.color ?? data.tasks.length%palettes.length
+  const scene = create('select','field')
+  scene.setAttribute('aria-label','场景动画')
+  for (const t of [...defaultTasks,{name:'湖边小屋',glyph:'star'}]) scene.append(new Option(t.name,t.glyph))
+  scene.value = task?.glyph || 'star'
+  const sceneRow = create('div','modal-row scene-choice')
+  sceneRow.append(create('span','','场景动画'),scene)
   const colors = create('div','colors')
-  const labels = ['珊瑚','蓝','黄','紫','橙','粉','青','绿']
+  const labels = ['珊瑚','蓝','黄','紫','橙','粉','青','绿','靛蓝','湖蓝']
   labels.forEach((label,i)=>{
     const el = button('','swatch',()=>{
       color = i
@@ -831,8 +843,8 @@ function editTask(task) {
     const value = name.value.trim()
     if (!value) { msg.textContent = '请填写事务名称'; name.focus(); return }
     if (data.tasks.some(t=>t.name===value && t!==task)) { msg.textContent = '已有同名事务'; return }
-    if (task) Object.assign(task,{name:value,color})
-    else data.tasks.push({id:'t'+Date.now(),name:value,color,glyph:'star'})
+    if (task) Object.assign(task,{name:value,color,glyph:scene.value})
+    else data.tasks.push({id:'t'+Date.now(),name:value,color,glyph:scene.value})
     update()
   })
   function update() {
@@ -853,7 +865,7 @@ function editTask(task) {
     } else msg.textContent = '该事务已有安排，清除对应安排后可以删除。'
   }
   actions.append(button('取消','btn',manageTasks),commit)
-  body.append(name,colors,msg,actions)
+  body.append(name,colors,sceneRow,msg,actions)
   name.focus()
 }
 function exportData() {
@@ -866,8 +878,9 @@ function exportData() {
 }
 async function readBackup(file) {
   try {
-    const payload = JSON.parse(await file.text())
-    if (!validate(payload)) throw Error()
+    const raw = JSON.parse(await file.text())
+    if (!validate(raw)) throw Error()
+    const payload = upgradePlanner(raw)
     if (!localOnly) return importBackup(payload)
     openDialog('恢复备份')
     body.append(create('p','description','备份包含 ' + Object.keys(payload.days).length + ' 天的记录和 ' + payload.tasks.length + ' 个事务。恢复将替换当前的全部记录，请先导出需要保留的数据。'))
@@ -947,7 +960,7 @@ if (localOnly) {
       const updated = JSON.parse(e.newValue)
       if (!validate(updated)) return
       cancelDrag()
-      data = updated
+      data = upgradePlanner(updated)
       if (modal.open) modal.close()
       drawPlanner()
     } catch { /* Ignore unrecognized data from another tab. */ }

@@ -80,6 +80,14 @@ test('private planner, persistent SQLite, optimistic writes and revocable sessio
   const result=await (await expectStatus(api('state',a),200)).json()
   assert.equal(result.revision,2)
   assert.deepEqual(result.state,state)
+  const updated=structuredClone(state)
+  updated.version=2
+  updated.tasks.push({id:'t8',name:'睡觉',glyph:'moon',color:8},{id:'t9',name:'旅游',glyph:'travel',color:9})
+  updated.days['2027-01-01'].slots.splice(0,2,'t8','t9')
+  await expectStatus(api('state',a,{revision:2,state:updated}),200)
+  assert.deepEqual((await (await api('state',b)).json()).state,updated)
+  updated.tasks[2].glyph='unsupported'
+  await expectStatus(api('state',b,{revision:3,state:updated}),400)
   const replacement=randomUUID()
   const changed=cookieOf(await expectStatus(api('password',a,{password,replacement}),200))
   await expectStatus(api('state',a),401)

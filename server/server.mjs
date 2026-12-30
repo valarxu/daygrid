@@ -43,12 +43,12 @@ const lifetime = 30*86400
 const failures = new Map()
 let checking = 0
 const limit = 6*1024*1024
-const glyphs = new Set('dumbbell language book game pot tv coffee work star'.split(' '))
+const glyphs = new Set('dumbbell language book game pot tv coffee work moon travel star'.split(' '))
 const record = value => value && typeof value==='object' && !Array.isArray(value)
 const fields = (obj,names) => record(obj) && Object.keys(obj).every(k=>names.includes(k))
 
 function valid(state) {
-  if (!fields(state,['version','weekStart','tasks','days']) || state.version!==1 ||
+  if (!fields(state,['version','weekStart','tasks','days']) || ![1,2].includes(state.version) ||
       ![0,1].includes(state.weekStart) || !record(state.days) ||
       !Array.isArray(state.tasks) || !state.tasks.length || state.tasks.length>500) return false
   const ids = new Set()
@@ -56,7 +56,7 @@ function valid(state) {
     if (!fields(task,['id','glyph','name','color']) || typeof task.id!=='string' ||
         !/^t[0-9]{1,30}$/.test(task.id) || ids.has(task.id) || !glyphs.has(task.glyph) ||
         typeof task.name!=='string' || !task.name.trim() || [...task.name].length>4 ||
-        !Number.isInteger(task.color) || task.color<0 || task.color>7) return false
+        !Number.isInteger(task.color) || task.color<0 || task.color>9) return false
     ids.add(task.id)
   }
   return Object.entries(state.days).every(([key,day])=>{

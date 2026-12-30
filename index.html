@@ -21,6 +21,8 @@
   <script defer src="./almanac.js"></script>
   <script defer src="./merge.js"></script>
   <script defer src="./app.js"></script>
+  <script defer src="./pixel-scenes.js"></script>
+  <script defer src="./scenes.js"></script>
   <script defer src="./sync.js"></script>
 </head>
 <body>
@@ -62,7 +64,14 @@
     <main>
       <section id="year-card" class="panel" aria-label="日历">
         <div class="hero">
-          <canvas id="landscape" width="448" height="88" aria-hidden="true"></canvas>
+          <canvas id="landscape" width="448" height="88" hidden></canvas>
+          <div id="scene-stage">
+            <canvas id="scene-canvas" role="img" aria-label="湖边小屋"></canvas>
+            <div class="scene-controls">
+              <button id="scene-open" aria-haspopup="dialog" title="预览全部场景"><i data-icon="film"></i><span>场景</span></button>
+              <button id="scene-pause" aria-label="暂停动画"><i data-icon="pause"></i></button>
+            </div>
+          </div>
           <div class="year-summary">
             <h2><button id="year-button" aria-label="切换年份" aria-haspopup="dialog"><span id="year">2027</span><i data-icon="down"></i></button></h2>
             <div class="progress"><span id="day-count">已过 0 / 365 天</span>

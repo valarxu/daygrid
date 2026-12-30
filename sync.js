@@ -62,6 +62,8 @@ function parseCache(raw) {
   const value = JSON.parse(raw)
   if (!Number.isSafeInteger(value.revision) || !Number.isFinite(value.expires) ||
       !Array.isArray(value.conflicts) || !validate(value.base) || (value.draft && !validate(value.draft))) throw Error()
+  value.base = upgradePlanner(value.base)
+  if (value.draft) value.draft = upgradePlanner(value.draft)
   return value
 }
 
@@ -97,12 +99,13 @@ function mergeDraft(base,local,current) {
 function receive(remote) {
   if (!Number.isSafeInteger(remote.revision) || remote.revision<0 ||
       !(remote.state===null && remote.revision===0 || validate(remote.state))) throw Error('Bad state')
-  const current = remote.state || pristine()
+  const current = remote.state ? upgradePlanner(remote.state) : pristine()
   const before = cache.base
   cache.base = current
   cache.revision = remote.revision
   if (remote.expires) cache.expires = remote.expires
   if (cache.draft) mergeDraft(before,cache.draft,current)
+  if (!cache.draft && remote.state?.version===1) cache.draft = copyState(current)
 }
 function redrawIfChanged() {
   if (!sameValue(data,visibleState(cache))) {
@@ -117,7 +120,7 @@ function migrate() {
   try {
     const original = JSON.parse(raw)
     if (!validate(original)) throw Error()
-    mergeDraft(pristine(),original,visibleState(cache))
+    mergeDraft(pristine(),upgradePlanner(original),visibleState(cache))
     return true
   } catch {
     notify('旧数据格式异常，已保留原文件，请检查本地备份')

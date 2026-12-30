@@ -1,5 +1,27 @@
 'use strict'
 
+const defaultTasks = [
+  ['运动','dumbbell'], ['英语','language'], ['读书','book'], ['游戏','game'],
+  ['做饭','pot'], ['看剧','tv'], ['休闲','coffee'], ['工作','work'],
+  ['睡觉','moon'], ['旅游','travel']
+].map(([name,glyph],color)=>({id:'t'+color,name,glyph,color}))
+
+// Upgrade every snapshot before comparing it with another device. Keep task
+// identities (including a user's existing 睡觉/旅游) so old slots still point at them.
+function upgradePlanner(state) {
+  if (state.version===2) return state
+  const tasks = state.tasks.map(task=>({...task}))
+  const sport = tasks.find(t=>t.id==='t0' && t.name==='健身')
+  if (sport && !tasks.some(t=>t.name==='运动')) sport.name='运动'
+  for (const preset of defaultTasks.slice(8)) {
+    const existing = tasks.find(t=>t.name===preset.name)
+    if (existing) {
+      if (existing.glyph==='star') existing.glyph=preset.glyph
+    } else if (tasks.length<500 && !tasks.some(t=>t.id===preset.id)) tasks.push({...preset})
+  }
+  return {...state,version:2,tasks}
+}
+
 // The base is the last server revision seen by this device. A concurrent
 // edit of the same field stays available locally for an explicit decision.
 const sameValue = (a,b) => a===b || JSON.stringify(a)===JSON.stringify(b)
@@ -38,7 +60,7 @@ function mergePlanner(base, local, current) {
   }
   if (!tasks.length) tasks.push(current.tasks[0])
   const weekStart = pick(base.weekStart,local.weekStart,current.weekStart,{kind:'weekStart'})
-  return {state:{version:1,weekStart,tasks,days}, conflicts}
+  return {state:{version:current.version,weekStart,tasks,days}, conflicts}
 }
 
 function applyChoice(state, conflict, combine=false) {
@@ -62,4 +84,4 @@ function applyChoice(state, conflict, combine=false) {
   return true
 }
 
-if (typeof module!=='undefined') module.exports = {mergePlanner,applyChoice,blankDay}
+if (typeof module!=='undefined') module.exports = {defaultTasks,upgradePlanner,mergePlanner,applyChoice,blankDay}

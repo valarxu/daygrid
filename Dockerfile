@@ -1,6 +1,6 @@
 FROM nginx:stable-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
 COPY deploy/container.conf /etc/nginx/nginx.conf
-COPY index.html style.css app.js merge.js sync.js icons.js landscape.js almanac.js manifest.webmanifest sw.js apple-touch-icon.png /srv/daygrid/
+COPY index.html style.css app.js merge.js sync.js icons.js landscape.js pixel-scenes.js scenes.js almanac.js manifest.webmanifest sw.js apple-touch-icon.png /srv/daygrid/
 COPY assets/ /srv/daygrid/assets/
 USER nginx
 EXPOSE 8080
