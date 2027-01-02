@@ -433,16 +433,25 @@ function chooseTool(id) {
   setHint()
 }
 function setHint(info) {
-  const msg = tool === REMOVE ? '点击或拖过时间格即可清除，再点橡皮擦退出' :
-    tool ? '已选「' + taskById(tool).name + '」，点击或拖过时间格进行安排' :
-    '每格 30 分钟，拖入事务后可长按格子延长'
-  $('hint').lastElementChild.textContent = info || msg
+  const touch = matchMedia('(pointer: coarse)').matches
+  let msg = info
+  if (!msg && tool===REMOVE) {
+    msg = touch ? '点按清除一格，长按后拖动可连续清除' : '点击或拖过时间格即可清除，再点橡皮擦退出'
+  } else if (!msg && tool) {
+    msg = '已选「' + taskById(tool).name + '」，' +
+      (touch ? '点按安排一格，长按后拖动可连选' : '点击或拖过时间格进行安排')
+  }
+  $('hint').lastElementChild.textContent = msg || (touch ?
+    '点按查看完整时段，长按事务或已安排的格子再拖动' :
+    '点击查看完整时段，拖动已安排的格子可延长')
   $('hint').classList.toggle('engaged', !!(tool || info))
 }
 const cells = Array.from({length:48}, (_,i) => {
   const el = button('','slot')
   el.dataset.slot = i
-  el.append(create('strong'), create('span','slot-range',time(i)+'–'+time(i+1)))
+  const start = create('span','slot-start',time(i)+' ')
+  start.append(create('small','','起'))
+  el.append(create('strong'), start)
   $('slots').append(el)
   return el
 })
@@ -461,7 +470,7 @@ function updateSlot(i,id) {
 function renderSlots() {
   const slots = dayData().slots
   slots.forEach((id,i) => updateSlot(i,id))
-  $('hours').textContent = '已安排 ' + slots.filter(Boolean).length/2 + ' 小时'
+  $('hours').textContent = '已排 ' + slots.filter(Boolean).length/2 + ' 小时'
   $('undo').disabled = !historyByDate.get(selected)?.length
   window.dayScenes?.refresh()
 }
@@ -517,19 +526,23 @@ $('undo').onclick = () => {
 }
 $('eraser').onclick = () => chooseTool(tool === REMOVE ? null : REMOVE)
 
-// Use the same pointer path for mouse, touch and pen. Keep previews out of storage.
+// Touch starts as a normal tap or scroll. Only a stationary hold arms a drag.
+const HOLD_MS = 400
+const TOUCH_SLOP = 8
 const slotColumns = () => Number(getComputedStyle($('slots')).getPropertyValue('--columns'))
 function slotUnder(x,y) {
   const rect = $('slots').getBoundingClientRect()
   if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) return -1
   const hit = document.elementFromPoint(x,y)?.closest('.slot')
   if (hit) return Number(hit.dataset.slot)
-  // Snap narrow gutters to their closest time slot.
-  const first = cells[0].getBoundingClientRect()
-  const dx = cells[1].getBoundingClientRect().left-first.left
+  // Use grid geometry for the gutters, independent of the lifted cell's scale.
+  const grid = getComputedStyle($('slots'))
   const columns = slotColumns()
-  const dy = cells[columns].getBoundingClientRect().top-first.top
-  return columns*Math.round((y-first.top-first.height/2)/dy) + Math.round((x-first.left-first.width/2)/dx)
+  const colGap = parseFloat(grid.columnGap)
+  const rowGap = parseFloat(grid.rowGap)
+  const dx = (rect.width + colGap) / columns
+  const dy = (rect.height + rowGap) / (cells.length / columns)
+  return columns*Math.floor((y-rect.top+rowGap/2)/dy) + Math.floor((x-rect.left+colGap/2)/dx)
 }
 function preview(end) {
   const {source,id,anchor} = drag
@@ -547,13 +560,15 @@ function preview(end) {
   }
   const range = end<0 ? '' : time(lo) + ' – ' + time(hi+1)
   const label = id===REMOVE ? '清除' : taskById(id).name
-  $('drag-label').textContent = label + (range ? '  ' + range : '')
-  setHint(range ? label + '  ' + range + '，共 ' + (hi-lo+1)/2 + ' 小时' : '在时间格内松手即可安排')
+  const summary = range ? label + '  ' + range + ' · ' + (hi-lo+1)/2 + ' 小时' : label
+  $('drag-label').textContent = summary
+  setHint(range ? summary : '在时间格内松手即可安排')
 }
 function positionLabel(x,y) {
   const ghost = $('drag-label')
   const left = Math.min(innerWidth - ghost.offsetWidth - 8, Math.max(8,x - ghost.offsetWidth/2))
-  ghost.style.transform = 'translate(' + Math.round(left) + 'px,' + Math.round(y < 72 ? y+25 : y-56) + 'px)'
+  const offset = drag.touch ? 82 : 56
+  ghost.style.transform = 'translate(' + Math.round(left) + 'px,' + Math.round(y < offset+8 ? y+28 : y-offset) + 'px)'
 }
 function beginPaint(x,y) {
   if (!drag || !drag.id) return
@@ -575,19 +590,23 @@ function pointerStart(e) {
   const anchor = chip ? -1 : Number(el.dataset.slot)
   const assigned = dayData().slots[anchor]
   const id = chip ? el.dataset.id : tool || assigned
-  drag = {el, anchor, id, source:chip?'chip':'cell', pointer:e.pointerId, x:e.clientX, y:e.clientY}
+  const touch = e.pointerType==='touch'
+  drag = {el, anchor, id, source:chip?'chip':'cell', pointer:e.pointerId, touch, x:e.clientX, y:e.clientY}
   el.setPointerCapture(e.pointerId)
-  if (!chip && assigned && tool !== REMOVE) {
-    drag.timer = setTimeout(() => {
-      drag.id = assigned
-      beginPaint(drag.x,drag.y)
-    },320)
+  if (touch && id) {
+    const {x,y} = drag
+    drag.timer = setTimeout(()=>beginPaint(x,y),HOLD_MS)
   }
+}
+function movedTooSoon(e) {
+  return drag.touch && !drag.painting &&
+    Math.hypot(e.clientX-drag.x,e.clientY-drag.y) >= TOUCH_SLOP
 }
 function pointerMove(e) {
   if (!drag || drag.pointer !== e.pointerId) return
+  if (movedTooSoon(e)) return cancelDrag()
   const {clientX:x,clientY:y} = e
-  if (!drag.painting && Math.hypot(x-drag.x,y-drag.y) >= 6) {
+  if (!drag.touch && !drag.painting && Math.hypot(x-drag.x,y-drag.y) >= 6) {
     drag.moved = true
     beginPaint(x,y)
   }
@@ -614,18 +633,26 @@ function tapSlot(i) {
 }
 function pointerEnd(e) {
   if (!drag || e.pointerId !== drag.pointer) return
-  const {source,id,anchor,el,painting,moved} = drag
+  if (movedTooSoon(e)) return cancelDrag()
+  const {source,id,anchor,el,painting,moved,touch} = drag
   const end = slotUnder(e.clientX,e.clientY)
   const releasedHere = el.contains(document.elementFromPoint(e.clientX,e.clientY))
   cancelDrag()
-  if (painting || (source==='chip' && end>=0)) {
+  if (painting || (!touch && source==='chip' && end>=0)) {
     if (end<0) return
-    if (source==='chip') chooseTool(null)
+    if (source==='chip' || touch) chooseTool(null)
     applyRange(source==='chip'?end:anchor,end,id)
   } else if (!moved && releasedHere) tapped = el
 }
 for (const group of [$('tasks'),$('slots')]) {
   group.addEventListener('pointerdown',pointerStart)
+  // Changing touch-action after pointerdown cannot stop a scroll already in progress.
+  // Intercept native scrolling only during an intentional long-press drag.
+  group.addEventListener('touchmove', e=>{
+    if (!drag?.touch || !drag.painting) return
+    if (!e.cancelable || e.touches.length!==1) return cancelDrag()
+    e.preventDefault()
+  },{passive:false})
   group.addEventListener('contextmenu',e=>e.preventDefault())
   group.addEventListener('lostpointercapture', e => {
     if (drag?.pointer === e.pointerId) cancelDrag()
@@ -645,7 +672,9 @@ document.addEventListener('pointermove',pointerMove)
 document.addEventListener('pointerup',pointerEnd)
 document.addEventListener('pointercancel',cancelDrag)
 window.addEventListener('blur',cancelDrag)
+document.addEventListener('visibilitychange',()=>{ if (document.hidden) cancelDrag() })
 document.addEventListener('pointerdown',e => {
+  if (e.pointerType==='touch' && !e.isPrimary) cancelDrag()
   if (tool && !e.target.closest('#tasks,#slots,.edit-tools')) chooseTool(null)
 })
 document.addEventListener('keydown',e => {
@@ -782,8 +811,8 @@ $('instructions').onclick = () => {
   const steps = [
     ['zoomIn','切换视图','在日历上双指缩放，或点击“全年”和“单月”。点击年历中的月份标题可以直接放大，点击月历的月份可以快速跳转。'],
     ['calendar','查看日期','点击日期查看农历和当天安排。绿色表示已过，小圆点表示有记录。2026、2027 年按中国大陆放假安排标注“休”和“班”。'],
-    ['shapes','安排半小时','每格显示开始和结束时间，例如 09:00–09:30。可以将事务拖入格子，先选事务再划过时间格，或直接点格子选择事务。'],
-    ['clock','延长或修改','长按已安排的格子，再向前或向后拖动。松手会覆盖预览范围内的安排，拖出网格则取消。用橡皮擦清除，或用撤销按钮恢复上一步。'],
+    ['shapes','安排半小时','每格 30 分钟。「09:00 起」表示 09:00–09:30。点击格子可查看完整时段并选择事务，也可以先选事务再点格子。'],
+    ['clock','延长或修改','手机上直接滑动可滚动页面。长按事务或已安排的格子，看到描边后再拖动。鼠标可直接拖动。松手会覆盖预览范围内的安排，拖出网格则取消。用橡皮擦清除，或用撤销按钮恢复上一步。'],
     ['film','场景动画','顶部按今天的实际时间播放当前事务。点事务或安排时间格可短暂预览，点画面上的胶片按钮可放大、轮播或暂停。编辑事务可以指定动画。'],
     ['notebook','保存日志',localOnly ? '本地预览仅保存在当前浏览器中，请在设置中导出备份。' : '离线时会先保存在本机，联网并打开日格后自动同步。请在清除浏览器数据前确认已同步。点击顶部同步状态可手动同步或处理冲突。']
   ]

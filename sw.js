@@ -1,8 +1,8 @@
 // Cache only the static app. Authenticated responses must never enter Cache Storage.
-const CACHE = 'daygrid-static-v4'
+const CACHE = 'daygrid-static-v5'
 const files = [
   './', './index.html', './style.css', './landscape.js', './pixel-scenes.js', './scenes.js', './icons.js', './app.js', './merge.js', './sync.js',
-  './almanac.js', './assets/calendar-data.js', './assets/nunito-sans.woff2', './assets/barlow-condensed.woff2',
+  './almanac.js', './assets/calendar-data.js', './assets/nunito-sans.woff2',
   './assets/sprout.svg', './assets/daygrid.svg', './apple-touch-icon.png',
   './manifest.webmanifest', './assets/icon-192.png', './assets/icon-512.png'
 ]
