@@ -36,7 +36,7 @@ const inRange = year => year >= LIMITS[0] && year <= LIMITS[1]
 const validKey = key => /^\d{4}-\d{2}-\d{2}$/.test(key) && inRange(fromKey(key).getFullYear()) && dateKey(fromKey(key)) === key
 
 function validate(payload) {
-  if (!payload || ![1,2].includes(payload.version) || ![0,1].includes(payload.weekStart) || !Array.isArray(payload.tasks) ||
+  if (!payload || ![1,2,plannerVersion].includes(payload.version) || ![0,1].includes(payload.weekStart) || !Array.isArray(payload.tasks) ||
       !payload.tasks.length || payload.tasks.length>500 || !payload.days || typeof payload.days !== 'object' || Array.isArray(payload.days)) return false
   const ids = new Set()
   for (const task of payload.tasks) {
@@ -51,7 +51,7 @@ function validate(payload) {
     day.slots.every(id => id === null || ids.has(id)))
 }
 
-const pristine = () => ({ version: 2, weekStart: 1, tasks: defaultTasks.map(t=>({...t})), days: {} })
+const pristine = () => ({ version: plannerVersion, weekStart: 1, tasks: defaultTasks.map(t=>({...t})), days: {} })
 let data = pristine()
 let today = dateKey(new Date())
 let selected = today.startsWith('2027-') ? today : '2027-01-01'
@@ -435,13 +435,14 @@ function chooseTool(id) {
 function setHint(info) {
   const msg = tool === REMOVE ? '点击或拖过时间格即可清除，再点橡皮擦退出' :
     tool ? '已选「' + taskById(tool).name + '」，点击或拖过时间格进行安排' :
-    '拖动事务到时间格，长按已安排的格子可扩展'
+    '每格 30 分钟，拖入事务后可长按格子延长'
   $('hint').lastElementChild.textContent = info || msg
   $('hint').classList.toggle('engaged', !!(tool || info))
 }
 const cells = Array.from({length:48}, (_,i) => {
   const el = button('','slot')
   el.dataset.slot = i
+  el.append(create('strong'), create('span','slot-range',time(i)+'–'+time(i+1)))
   $('slots').append(el)
   return el
 })
@@ -449,18 +450,13 @@ function updateSlot(i,id) {
   const el = cells[i]
   const task = taskById(id)
   el.classList.remove('preview','removing')
-  if (!task && !el.dataset.task && el.firstChild) return
+  if (!task && !el.dataset.task && el.title) return
   paintColors(el,task)
-  const title = time(i) + ' – ' + time(i+1) + (task ? ' ' + task.name : '')
-  el.setAttribute('aria-label',title)
-  el.title = title
-  if (task) {
-    el.dataset.task = task.id
-    el.replaceChildren(create('strong','',task.name),create('span','',time(i)))
-  } else {
-    delete el.dataset.task
-    el.textContent = time(i)
-  }
+  el.title = time(i) + ' – ' + time(i+1) + (task ? ' ' + task.name : '')
+  el.setAttribute('aria-label',el.title.replace(' – ',' 至 '))
+  el.firstElementChild.textContent = task?.name || ''
+  if (task) el.dataset.task = task.id
+  else delete el.dataset.task
 }
 function renderSlots() {
   const slots = dayData().slots
@@ -522,6 +518,7 @@ $('undo').onclick = () => {
 $('eraser').onclick = () => chooseTool(tool === REMOVE ? null : REMOVE)
 
 // Use the same pointer path for mouse, touch and pen. Keep previews out of storage.
+const slotColumns = () => Number(getComputedStyle($('slots')).getPropertyValue('--columns'))
 function slotUnder(x,y) {
   const rect = $('slots').getBoundingClientRect()
   if (x < rect.left || x >= rect.right || y < rect.top || y >= rect.bottom) return -1
@@ -530,8 +527,9 @@ function slotUnder(x,y) {
   // Snap narrow gutters to their closest time slot.
   const first = cells[0].getBoundingClientRect()
   const dx = cells[1].getBoundingClientRect().left-first.left
-  const dy = cells[6].getBoundingClientRect().top-first.top
-  return 6*Math.round((y-first.top-first.height/2)/dy) + Math.round((x-first.left-first.width/2)/dx)
+  const columns = slotColumns()
+  const dy = cells[columns].getBoundingClientRect().top-first.top
+  return columns*Math.round((y-first.top-first.height/2)/dy) + Math.round((x-first.left-first.width/2)/dx)
 }
 function preview(end) {
   const {source,id,anchor} = drag
@@ -667,7 +665,8 @@ document.addEventListener('keydown',e => {
       e.preventDefault()
       applyRange(i,i,REMOVE)
     }
-    const diff = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-6,ArrowDown:6}[e.key]
+    const columns = slotColumns()
+    const diff = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-columns,ArrowDown:columns}[e.key]
     if (diff) {
       e.preventDefault()
       cells[i+diff]?.focus()
@@ -783,7 +782,7 @@ $('instructions').onclick = () => {
   const steps = [
     ['zoomIn','切换视图','在日历上双指缩放，或点击“全年”和“单月”。点击年历中的月份标题可以直接放大，点击月历的月份可以快速跳转。'],
     ['calendar','查看日期','点击日期查看农历和当天安排。绿色表示已过，小圆点表示有记录。2026、2027 年按中国大陆放假安排标注“休”和“班”。'],
-    ['shapes','安排半小时','拖动事务到时间格，或先点选事务再点击、划过时间格。也可以直接点击时间格选择事务。'],
+    ['shapes','安排半小时','每格显示开始和结束时间，例如 09:00–09:30。可以将事务拖入格子，先选事务再划过时间格，或直接点格子选择事务。'],
     ['clock','延长或修改','长按已安排的格子，再向前或向后拖动。松手会覆盖预览范围内的安排，拖出网格则取消。用橡皮擦清除，或用撤销按钮恢复上一步。'],
     ['film','场景动画','顶部按今天的实际时间播放当前事务。点事务或安排时间格可短暂预览，点画面上的胶片按钮可放大、轮播或暂停。编辑事务可以指定动画。'],
     ['notebook','保存日志',localOnly ? '本地预览仅保存在当前浏览器中，请在设置中导出备份。' : '离线时会先保存在本机，联网并打开日格后自动同步。请在清除浏览器数据前确认已同步。点击顶部同步状态可手动同步或处理冲突。']

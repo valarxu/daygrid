@@ -5,7 +5,7 @@
 [打开日格](https://schedule.blackmstone.site/) · 单页年历、农历、半小时计划和每日日志。
 
 - 在全年和单月之间切换，点击月份或双指放大。2026 和 2027 年的放假、补班按中国大陆的安排标注。
-- 把事务拖进时间格，长按向前或向后延长。可撤销和擦除，也可自定义事务。
+- 每天 48 格，格子里直接显示起止时间，例如 09:00–09:30。窄屏每行 4 格，宽屏每行 6 格。把事务拖进时间格，长按向前或向后延长。可撤销和擦除，也可自定义事务。
 - iPhone 上用 Safari 打开链接，点分享，选择“添加到主屏幕”，开启“作为网页 App 打开”。首次从主屏幕启动时保持联网，等待资源缓存完毕后可以离线使用。
 
 ## 像素场景
@@ -13,7 +13,7 @@
 - 日历顶部和手机的“每日安排”页会按设备当地时间播放今天这个半小时的事务动画。没有安排时是湖边小屋。点击事务、放入格子或点开有安排的格子可以预览，约 12 秒后回到当前时间。
 - 点击画面里的胶片图标可打开[场景预览](https://schedule.blackmstone.site/#scenes)，每 8 秒轮换一次。点选任一事务可以单独循环播放，点击“轮播”恢复轮换。场景预览不会修改日程。
 - 10 个场景均为内置 Canvas 像素动画，无音频、无需外部素材，离线可用。页面切到后台时会停止绘制。遵循系统的减少动态效果偏好，手动暂停的选择保存在本机。
-- 原有“健身”改为“运动”，原有安排沿用同一标识。新增“睡觉”和“旅游”。在“编辑事务”中可为自定义事务选择动画。
+- 原有“健身”改为“运动”，“旅游”改为“出游”。原有安排沿用同一标识，颜色和动画保持不变。在“编辑事务”中可为自定义事务选择动画。
 
 ## 登录和同步
 
@@ -58,4 +58,4 @@ docker compose up -d --build --wait
 
 ## 资源
 
-日历数据由 `tools/generate-calendar.cjs` 使用 [lunar-javascript](assets/lunar-javascript-LICENSE.txt) 生成，字体使用 [Nunito Sans](assets/nunito-sans-LICENSE.txt)。图标的 SVG 源文件在 `assets/daygrid.svg`，可使用 `tools/render-icons.cjs` 导出 PNG。API 使用 Node.js 24 内置的 SQLite 模块。
+日历数据由 `tools/generate-calendar.cjs` 使用 [lunar-javascript](assets/lunar-javascript-LICENSE.txt) 生成，字体使用 [Nunito Sans](assets/nunito-sans-LICENSE.txt) 和 [Barlow Condensed](assets/barlow-condensed-LICENSE.txt)。图标的 SVG 源文件在 `assets/daygrid.svg`，可使用 `tools/render-icons.cjs` 导出 PNG。API 使用 Node.js 24 内置的 SQLite 模块。

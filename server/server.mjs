@@ -48,7 +48,7 @@ const record = value => value && typeof value==='object' && !Array.isArray(value
 const fields = (obj,names) => record(obj) && Object.keys(obj).every(k=>names.includes(k))
 
 function valid(state) {
-  if (!fields(state,['version','weekStart','tasks','days']) || ![1,2].includes(state.version) ||
+  if (!fields(state,['version','weekStart','tasks','days']) || ![1,2,3].includes(state.version) ||
       ![0,1].includes(state.weekStart) || !record(state.days) ||
       !Array.isArray(state.tasks) || !state.tasks.length || state.tasks.length>500) return false
   const ids = new Set()

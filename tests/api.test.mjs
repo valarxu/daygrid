@@ -9,7 +9,7 @@ import { spawn,spawnSync } from 'node:child_process'
 import { createServer } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 import { gzipSync } from 'node:zlib'
-import { blankDay } from '../merge.js'
+import { blankDay, upgradePlanner } from '../merge.js'
 
 test('private planner, persistent SQLite, optimistic writes and revocable sessions', async t=>{
   const dir=mkdtempSync(join(tmpdir(),'daygrid-'))
@@ -86,8 +86,11 @@ test('private planner, persistent SQLite, optimistic writes and revocable sessio
   updated.days['2027-01-01'].slots.splice(0,2,'t8','t9')
   await expectStatus(api('state',a,{revision:2,state:updated}),200)
   assert.deepEqual((await (await api('state',b)).json()).state,updated)
-  updated.tasks[2].glyph='unsupported'
-  await expectStatus(api('state',b,{revision:3,state:updated}),400)
+  const renamed=upgradePlanner(updated)
+  await expectStatus(api('state',b,{revision:3,state:renamed}),200)
+  assert.deepEqual((await (await api('state',a)).json()).state,renamed)
+  renamed.tasks[2].glyph='unsupported'
+  await expectStatus(api('state',b,{revision:4,state:renamed}),400)
   const replacement=randomUUID()
   const changed=cookieOf(await expectStatus(api('password',a,{password,replacement}),200))
   await expectStatus(api('state',a),401)

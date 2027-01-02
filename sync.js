@@ -105,7 +105,7 @@ function receive(remote) {
   cache.revision = remote.revision
   if (remote.expires) cache.expires = remote.expires
   if (cache.draft) mergeDraft(before,cache.draft,current)
-  if (!cache.draft && remote.state?.version===1) cache.draft = copyState(current)
+  if (!cache.draft && remote.state && remote.state.version!==current.version) cache.draft = copyState(current)
 }
 function redrawIfChanged() {
   if (!sameValue(data,visibleState(cache))) {

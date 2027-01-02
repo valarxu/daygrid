@@ -59,7 +59,7 @@ test('presets upgrade once, preserving slots, user colors, custom IDs and delibe
   old.days[date]=blankDay()
   old.days[date].slots.splice(0,2,'t0','t123')
   const next=upgradePlanner(old)
-  assert.deepEqual(next.tasks.map(t=>t.name),['运动','法语','睡觉','旅游'])
+  assert.deepEqual(next.tasks.map(t=>t.name),['运动','法语','睡觉','出游'])
   assert.equal(next.tasks[0].color,3)
   assert.equal(next.tasks[2].glyph,'moon')
   assert.equal(next.tasks[2].id,'t123')
@@ -67,5 +67,30 @@ test('presets upgrade once, preserving slots, user colors, custom IDs and delibe
   assert.deepEqual(old.days,next.days)
   next.tasks.pop()
   assert.equal(upgradePlanner(next).tasks.length,3)
-  assert.equal(mergePlanner(next,next,next).state.version,2)
+  assert.equal(mergePlanner(next,next,next).state.version,3)
+})
+test('travel is renamed once, preserving the task ID, scene, color and daily records',()=>{
+  const old={...sample(),version:2,tasks:[{...defaultTasks[9],name:'旅游',color:2}]}
+  old.days[date]={...blankDay(),note:'旧日志'}
+  old.days[date].slots[47]='t9'
+  const next=upgradePlanner(old)
+  assert.equal(next.version,3)
+  assert.deepEqual(next.tasks,[{id:'t9',name:'出游',glyph:'travel',color:2}])
+  assert.deepEqual(next.days,old.days)
+  assert.equal(old.tasks[0].name,'旅游')
+  next.tasks[0].name='旅游'
+  assert.equal(upgradePlanner(next).tasks[0].name,'旅游')
+})
+test('travel upgrade respects custom names, deletions and name collisions',()=>{
+  const custom={...defaultTasks[9],name:'假期',glyph:'coffee'}
+  const trip={...defaultTasks[9],name:'旅游'}
+  const taken={...defaultTasks[2],name:'出游'}
+  for (const tasks of [[custom],[taken],[trip,taken]]) {
+    assert.deepEqual(upgradePlanner({...sample(),version:2,tasks}).tasks,tasks)
+  }
+  for (const version of [1,2]) {
+    const tasks=[{...trip,id:'t123',glyph:version===1?'star':'travel'}]
+    const next=upgradePlanner({...sample(),version,tasks})
+    assert.deepEqual(next.tasks.filter(t=>t.glyph==='travel'),[{...defaultTasks[9],id:'t123'}])
+  }
 })

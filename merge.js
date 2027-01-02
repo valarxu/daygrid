@@ -1,16 +1,22 @@
 'use strict'
 
+const plannerVersion = 3
 const defaultTasks = [
   ['运动','dumbbell'], ['英语','language'], ['读书','book'], ['游戏','game'],
   ['做饭','pot'], ['看剧','tv'], ['休闲','coffee'], ['工作','work'],
-  ['睡觉','moon'], ['旅游','travel']
+  ['睡觉','moon'], ['出游','travel']
 ].map(([name,glyph],color)=>({id:'t'+color,name,glyph,color}))
 
 // Upgrade every snapshot before comparing it with another device. Keep task
-// identities (including a user's existing 睡觉/旅游) so old slots still point at them.
+// identities so existing slots, colors and scene choices stay intact.
 function upgradePlanner(state) {
-  if (state.version===2) return state
+  if (state.version===plannerVersion) return state
   const tasks = state.tasks.map(task=>({...task}))
+  // Version 1 could supply its own travel task, which kept its ID in version 2.
+  const trip = tasks.find(t=>t.id==='t9') ||
+    tasks.find(t=>t.name==='旅游' && (state.version===1 || t.glyph==='travel'))
+  if (trip?.name==='旅游' && !tasks.some(t=>t.name==='出游')) trip.name='出游'
+  if (state.version===2) return {...state,version:plannerVersion,tasks}
   const sport = tasks.find(t=>t.id==='t0' && t.name==='健身')
   if (sport && !tasks.some(t=>t.name==='运动')) sport.name='运动'
   for (const preset of defaultTasks.slice(8)) {
@@ -19,7 +25,7 @@ function upgradePlanner(state) {
       if (existing.glyph==='star') existing.glyph=preset.glyph
     } else if (tasks.length<500 && !tasks.some(t=>t.id===preset.id)) tasks.push({...preset})
   }
-  return {...state,version:2,tasks}
+  return {...state,version:plannerVersion,tasks}
 }
 
 // The base is the last server revision seen by this device. A concurrent
